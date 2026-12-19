@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2563EB">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="AGS Koç">
+  <meta name="description" content="MEB-AGS için iPad uyumlu otomatik çalışma programı oluşturucu, soru takibi, eksik analizi ve deneme koçu.">
+  <title>AGS Akademi — iPad Çalışma Koçu</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Left Sidebar (iPad Landscape / Desktop) -->
+    <aside class="sidebar no-print" id="sidebar">
+      <div class="brand-row">
+        <img src="./icons/icon.svg" alt="AGS Akademi" class="brand-icon">
+        <div class="brand-text">
+          <div class="brand-title">AGS Akademi</div>
+          <div class="brand-sub" id="sidebarCountdown">Sınava — gün</div>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block btn-log-cta" data-action="open-log-modal">
+        <span class="ico">+</span> Hızlı Soru Ekle
+      </button>
+
+      <nav class="nav-list" id="sidebarNav" aria-label="Ana menü"></nav>
+
+      <div class="sidebar-footer">
+        <div class="mini-timer-pill hidden" id="sidebarMiniTimer" data-action="navigate" data-view="focus">
+          <span class="pulse-dot"></span>
+          <span class="mt-time tabular" id="miniTimerTime">25:00</span>
+          <span class="mt-label">Odak</span>
+        </div>
+
+        <div class="daily-goal-card">
+          <div class="dg-row">
+            <span>Bugün Hedef</span>
+            <strong class="tabular" id="sidebarGoalText">0 / 100</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="sidebarGoalBar" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="sidebar-util-row">
+          <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-theme" id="themeToggleBtn" title="Tema Değiştir">
+            🌙 Koyu Mod
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="print-page" title="Yazdır / PDF">
+            🖨️ Yazdır
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Canvas -->
+    <div class="main-area">
+      <header class="topbar no-print">
+        <div class="topbar-left">
+          <div class="mobile-brand">
+            <img src="./icons/icon.svg" alt="AGS" class="mobile-brand-icon">
+          </div>
+          <div>
+            <h1 class="page-title" id="pageTitle">Özet</h1>
+            <div class="page-subtitle" id="pageSubtitle">MEB-AGS Hazırlık Paneli</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="mini-timer-top hidden" id="topMiniTimer" data-action="navigate" data-view="focus">
+            <span class="pulse-dot"></span>
+            <span class="tabular" id="topMiniTimerTime">25:00</span>
+          </div>
+          <div class="countdown-chip" id="topCountdownChip">Sınava — gün</div>
+          <button type="button" class="btn btn-ghost btn-icon-only mobile-only" data-action="toggle-theme" aria-label="Tema">
+            <span id="mobileThemeIco">🌙</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm top-log-btn" data-action="open-log-modal">
+            + Soru Ekle
+          </button>
+        </div>
+      </header>
+
+      <main class="view-container" id="viewContainer">
+        <!-- Active view renders here -->
+      </main>
+    </div>
+
+    <!-- Bottom Tab Bar (iPad Portrait / Narrow) -->
+    <nav class="tabbar no-print" id="bottomTabbar" aria-label="Alt menü"></nav>
+  </div>
+
+  <!-- Modal Root -->
+  <div id="modalRoot" class="modal-root hidden" aria-hidden="true"></div>
+
+  <!-- Drawer Root (Topic Diagnostics & Mobile More Menu) -->
+  <div id="drawerRoot" class="drawer-root hidden" aria-hidden="true"></div>
+
+  <!-- Toast Root -->
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+
+  <!-- Modular Offline-Safe Scripts (Strict Order, Zero Build Step) -->
+  <script defer src="./js/curriculum.js"></script>
+  <script defer src="./js/store.js"></script>
+  <script defer src="./js/analyzer.js"></script>
+  <script defer src="./js/planner.js"></script>
+  <script defer src="./js/charts.js"></script>
+  <script defer src="./js/timer.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="55%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="400" cy="112" r="140" fill="url(#glow)"/>
+  <circle cx="104" cy="420" r="120" fill="#FFFFFF" fill-opacity="0.08"/>
+  <!-- Stylized open book & compass spark -->
+  <g transform="translate(256, 178)">
+    <path d="M-86 -18 C-48 -36, -16 -24, 0 -8 C16 -24, 48 -36, 86 -18 L86 48 C48 30, 16 42, 0 58 C-16 42, -48 30, -86 48 Z"
+          fill="#FFFFFF" fill-opacity="0.95"/>
+    <path d="M0 -8 L0 58" stroke="#4F46E5" stroke-width="6" stroke-linecap="round"/>
+    <!-- Spark star above book -->
+    <path d="M0 -86 L10 -58 L38 -48 L10 -38 L0 -10 L-10 -38 L-38 -48 L-10 -58 Z"
+          fill="#FDE68A"/>
+  </g>
+  <!-- Bold AGS lettering -->
+  <text x="256" y="348" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif" font-size="112" font-weight="800" letter-spacing="4" fill="#FFFFFF">AGS</text>
+  <text x="256" y="396" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif" font-size="30" font-weight="600" letter-spacing="8" fill="#E0E7FF">AKADEMİ</text>
+</svg>
+
