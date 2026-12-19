@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ags-akademi-v1';
+const CACHE_NAME = 'ags-akademi-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,8 @@ const ASSETS = [
   './js/planner.js',
   './js/charts.js',
   './js/timer.js',
+  './js/questionBank.js',
+  './js/practice.js',
   './js/app.js',
   './icons/icon.svg',
   './icons/icon-180.png',

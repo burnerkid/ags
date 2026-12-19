@@ -6,6 +6,10 @@
 
 - **Resmî MEB-AGS Müfredatı (80 Soru / 110 Dk):** Eğitim Bilimleri (30), Sözel Yetenek (15), Sayısal Yetenek (15), Mevzuat (8), Tarih (6), Türkiye Coğrafyası (6) ve isteğe bağlı **ÖABT (50 Soru)** şablonları.
 - **Otomatik Haftalık Program Oluşturucu:** Seçtiğin stratejiye (*Dengeli Gelişim*, *Eksik Kapatma Kampı*, *Konu Bitirme*, *Deneme & Hız Sprinti*), günlük süre/soru bütçene ve gerçek soru analizine göre **neden çalışman gerektiğini** ve **nasıl çalışman gerektiğini** (taktik maddeleriyle) içeren haftalık bloklar üretir.
+- **Soru Çözme Stüdyosu (3'ü 1 Arada):**
+  - **Özgün MEB-AGS Soru Bankası:** 6 AGS dersinin tamamını kapsayan 72 adet telifsiz, 5 şıklı ve çözümlü soru (eksik konulara göre otomatik test, karma mini deneme, yanlışları tekrar çözme, şık eleme ve turlama bayrağı).
+  - **iPad PDF + Akıllı Optik Form:** Kendi yasal PDF'lerini (Pegem, Benim Hocam, İndeks Akademi vb.) veya basılı kitaplarını sağdaki A–E optik formda işaretleyip cevap anahtarıyla otomatik D/Y/B okuma ve analize kaydetme.
+  - **Kendi Soru Setini Ekle / İçe Aktar:** Tekli form, toplu metin yapıştırma veya JSON içe aktarmayla kişisel soru kütüphaneni oluşturma.
 - **Detaylı Soru Takibi:** Ders ve konu bazlı D/Y/B sayaçları, anlık Net ve Başarı % hesabı, süre, kaynak ve 5'li **Hata Nedeni** etiketi (*Bilgi, Dikkat, Süre, Yorum, Ezber*). Soru eklerken bile anında **"+ Yeni konu yaz..."** seçeneğiyle konu oluşturabilirsin.
 - **Akıllı Eksik & Gedik Analizi:**
   - 0–100 **Hazırlık Endeksi** ve tahmini AGS sınav neti
