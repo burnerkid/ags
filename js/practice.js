@@ -48,15 +48,22 @@
       scanSaved: false
     },
     optInterval: null,
-    // Import & Custom library
+    // Import & Custom library + PDF -> Question Bank Extractor
     importDraft: {
       subjectId: 'egitim',
       topicId: 'eb-olcme',
-      source: 'Diğer / Kendi Notlarım',
+      source: 'Pegem Akademi',
+      examStyle: 'AGS Tarzı',
       difficulty: 'orta',
+      autoClassify: true,
       bulkText: '',
       filterSubject: '',
-      filterSource: 'all'
+      filterSource: 'all',
+      pdfExtracting: false,
+      pdfProgress: '',
+      extractedItems: [],
+      extractStats: null,
+      previewKeyText: ''
     }
   };
 
@@ -338,7 +345,7 @@
     const tabs = [
       { id: 'quiz', label: '🎯 Test Stüdyosu (' + (builtCount + customCount) + ')' },
       { id: 'pdf', label: '📄 PDF + Optik Form' },
-      { id: 'import', label: '➕ Soru Ekle / İçe Aktar' }
+      { id: 'import', label: '➕ PDF / Soru Aktar' }
     ];
     return '<div class="seg-tabs">' + tabs.map((t) =>
       '<button type="button" class="seg-tab' + (stateUI.subtab === t.id ? ' active' : '') + '"' +
@@ -777,6 +784,7 @@
       '<button type="button" class="btn btn-secondary btn-xs" id="optTimerToggleBtn" data-action="practice-opt-timer">' + (p.running ? '⏸ Duraklat' : '▶ Süre Başlat') + '</button>' +
       '<button type="button" class="btn btn-ghost btn-xs" data-action="practice-opt-timer-reset">↺ Sıfırla</button>' +
       '</div>' +
+      (p.fileObj ? '<button type="button" class="btn btn-secondary btn-xs" data-action="practice-extract-from-open-pdf">📥 Soruları Sisteme Çıkar</button>' : '') +
       '<button type="button" class="btn btn-secondary btn-xs" data-action="practice-opt-toggle-only">' + (p.onlyOptical ? '📄 PDF Panelini Göster' : '📖 Sadece Optik Mod') + '</button>' +
       '</div></div>' +
       scanPanel +
@@ -796,7 +804,90 @@
     );
   }
 
-  // ========= SUB-TAB 3: ADD / IMPORT QUESTIONS =========
+  // ========= SUB-TAB 3: PDF -> QUESTION BANK + ADD / IMPORT =========
+  async function runPdfExtraction(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && (/\.pdf$/i.test(f.name) || f.type === 'application/pdf'));
+    if (!files.length) {
+      toast('Lütfen en az 1 PDF dosyası seç.');
+      return;
+    }
+    const scanner = window.AGS.PdfScanner;
+    if (!scanner || typeof scanner.extractQuestionsFromPdf !== 'function') {
+      toast('PDF çıkarıcı modülü yüklenemedi.');
+      return;
+    }
+    const d = stateUI.importDraft;
+    d.pdfExtracting = true;
+    d.pdfProgress = 'Hazırlanıyor...';
+    d.extractedItems = [];
+    d.extractStats = null;
+    d.previewKeyText = '';
+    rerender();
+
+    let combined = [];
+    let keyFoundTotal = 0;
+    let likelyScannedAny = false;
+    let offlineError = '';
+
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      try {
+        const res = await scanner.extractQuestionsFromPdf(
+          f,
+          {
+            subjectId: d.subjectId,
+            topicId: d.topicId,
+            source: d.source,
+            examStyle: d.examStyle,
+            difficulty: d.difficulty,
+            autoClassify: d.autoClassify,
+            maxPages: 60
+          },
+          (prog) => {
+            d.pdfProgress = '(' + (i + 1) + '/' + files.length + ') ' + f.name + ' • Sayfa ' + prog.page + '/' + prog.total;
+            const el = document.getElementById('pdfExtractProgressText');
+            if (el) el.textContent = d.pdfProgress;
+          }
+        );
+        if (!res.ok) {
+          offlineError = res.message || 'PDF.js yüklenemedi.';
+          break;
+        }
+        if (res.isLikelyScannedImage && res.questions.length === 0) {
+          likelyScannedAny = true;
+        }
+        keyFoundTotal += res.answerKeyFoundCount || 0;
+        combined = combined.concat(res.questions || []);
+      } catch (err) {
+        console.error('PDF extract error:', err);
+        toast(f.name + ' okunurken hata oluştu.');
+      }
+    }
+
+    d.pdfExtracting = false;
+    d.pdfProgress = '';
+    d.extractedItems = combined;
+    d.extractStats = {
+      filesCount: files.length,
+      totalExtracted: combined.length,
+      keyFoundCount: keyFoundTotal,
+      likelyScanned: likelyScannedAny,
+      offlineError
+    };
+
+    if (offlineError) {
+      toast(offlineError);
+    } else if (combined.length > 0) {
+      const ready = combined.filter((q) => q.answer >= 0 && q.answer <= 4).length;
+      toast(combined.length + ' soru çıkarıldı! (' + ready + ' cevabı hazır)');
+    } else if (likelyScannedAny) {
+      toast('Bu PDF taranmış görüntü (fotoğraf) tabanlı; PDF + Optik Form ile çözebilirsin.');
+    } else {
+      toast('Standart A–E soru yapısı bulunamadı. Toplu Metin veya Optik Form kullanabilirsin.');
+    }
+    rerender();
+  }
+
   function renderImport(state) {
     const d = stateUI.importDraft;
     const subOpts = state.subjects.map((s) =>
@@ -810,13 +901,110 @@
       '<option value="' + esc(src) + '"' + (d.source === src ? ' selected' : '') + '>' + esc(src) + '</option>'
     ).join('');
 
+    const allCustomSources = Array.from(new Set((state.customQuestions || []).map((q) => q.source).filter(Boolean)));
     const customList = (state.customQuestions || []).filter((q) => {
       if (d.filterSubject && q.subjectId !== d.filterSubject) return false;
       if (d.filterSource !== 'all' && q.source !== d.filterSource) return false;
       return true;
     });
 
-    const libHtml = customList.length ? customList.slice(0, 25).map((q) => {
+    // Build PDF Extraction Preview Section
+    let previewHtml = '';
+    if (d.extractStats && d.extractStats.offlineError) {
+      previewHtml = '<div class="topic-tip-box" style="margin-top:12px;border:1px solid var(--warning)">⚠️ ' + esc(d.extractStats.offlineError) + '</div>';
+    } else if (d.extractStats && d.extractedItems.length === 0) {
+      previewHtml = (
+        '<div class="q-explanation bad" style="margin-top:12px">' +
+        '<strong>' + (d.extractStats.likelyScanned ? '📸 Bu PDF taranmış görüntü (resim) olarak görünüyor.' : '⚠️ Otomatik soru ayrıştırılamadı.') + '</strong>' +
+        '<div style="font-size:0.86rem;margin:6px 0">Taranmış/fotoğraflı PDF\'lerde metin katmanı olmadığı için doğrudan metin çıkarılamaz; ama onu yine <strong>PDF + Optik Form</strong> (veya ✓/✗ Otomatik Tarayıcı) ile anında çözüp analiz edebilirsin!</div>' +
+        '<button type="button" class="btn btn-secondary btn-xs" data-action="practice-subtab" data-tab="pdf">📄 PDF + Optik Form\'a Geç</button>' +
+        '</div>'
+      );
+    } else if (d.extractedItems.length > 0) {
+      const selectedItems = d.extractedItems.filter((x) => x.selected);
+      const readyItems = selectedItems.filter((x) => x.answer >= 0 && x.answer <= 4);
+      const missingCount = selectedItems.length - readyItems.length;
+
+      const cards = d.extractedItems.slice(0, 60).map((q) => {
+        const s = Store.getSubject(q.subjectId);
+        const t = Store.getTopic(q.subjectId, q.topicId);
+        const ansBtns = LETTERS.map((ltr, idx) =>
+          '<button type="button" class="ext-ans-btn' + (q.answer === idx ? ' active' : '') + '"' +
+          ' data-action="practice-extract-set-ans" data-tid="' + esc(q.tempId) + '" data-ans="' + idx + '">' + ltr + '</button>'
+        ).join('');
+        return (
+          '<div class="extract-item-card' + (!q.selected ? ' muted-card' : '') + (q.answer < 0 ? ' missing-ans' : '') + '">' +
+          '<div class="coach-item-top">' +
+          '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700">' +
+          '<input type="checkbox" style="width:18px;height:18px;min-height:18px" data-action="practice-extract-toggle" data-tid="' + esc(q.tempId) + '"' + (q.selected ? ' checked' : '') + '>' +
+          '<span>Soru ' + q.num + '</span>' +
+          '</label>' +
+          '<div style="display:flex;gap:5px;flex-wrap:wrap">' +
+          '<span class="pill-mini" style="background:var(--surface-3);color:var(--text)">' + esc(s ? s.shortName : q.subjectId) + '</span>' +
+          (t ? '<span class="pill-mini">' + esc(t.name) + '</span>' : '') +
+          (q.answer < 0 ? '<span class="pill-mini pill-danger">Cevap Eksik</span>' : '<span class="pill-mini pill-success">Cevap: ' + LETTERS[q.answer] + '</span>') +
+          '</div></div>' +
+          '<div style="font-size:0.88rem;line-height:1.45;margin:6px 0">' + esc(q.stem) + '</div>' +
+          '<div class="muted" style="font-size:0.78rem;margin-bottom:8px">' +
+          q.options.map((op, i) => '<strong>' + LETTERS[i] + ')</strong> ' + esc(op.slice(0, 70))).join(' &nbsp;•&nbsp; ') +
+          '</div>' +
+          '<div class="extract-ans-pills"><span class="muted" style="font-size:0.75rem;font-weight:700">Cevap:</span>' + ansBtns + '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      previewHtml = (
+        '<div class="scan-results-box">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<div><strong>' + d.extractedItems.length + ' soru çıkarıldı</strong> • <span class="text-success">' + readyItems.length + ' hazır</span>' +
+        (missingCount > 0 ? ' • <span class="text-danger">' + missingCount + ' sorunun cevabı eksik</span>' : '') +
+        '</div>' +
+        '<button type="button" class="btn btn-ghost btn-xs text-danger" data-action="practice-extract-clear">Önizlemeyi Temizle</button>' +
+        '</div>' +
+        '<div class="extract-key-bar">' +
+        '<input type="text" data-practice-import="previewKeyText" placeholder="Eksik cevaplar varsa cevap anahtarını yapıştır (ör. ABCDE... veya 1-A 2-C...)" value="' + esc(d.previewKeyText) + '">' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-action="practice-extract-apply-key">🔑 Cevapları Eşle</button>' +
+        '</div>' +
+        '<div class="extract-preview-list">' + cards + '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn btn-primary" data-action="practice-extract-commit"' + (readyItems.length === 0 ? ' disabled' : '') + '>📥 Soru Sistemine Ekle (' + readyItems.length + ' Soru)</button>' +
+        '<button type="button" class="btn btn-success" data-action="practice-extract-commit-play"' + (readyItems.length === 0 ? ' disabled' : '') + '>▶ Kaydet ve Hemen Testi Başlat!</button>' +
+        '</div></div>'
+      );
+    }
+
+    const extractHero = (
+      '<div class="card extract-hero-card">' +
+      '<div class="card-header" style="margin-bottom:10px">' +
+      '<div><h3 class="card-title">📥 PDF\'ten Otomatik Soru Çıkar (iPad Dosyalarından)</h3>' +
+      '<div class="card-sub">Kendi cihazındaki Pegem, Benim Hocam, İndeks, ÖSYM vb. PDF\'leri seç — 2 sütunlu sınav sayfalarını ve cevap anahtarını %100 cihazında okuyup doğrudan <strong>Test Stüdyosu</strong>\'na ekler. Hiçbir yere yüklenmez!</div></div>' +
+      (d.pdfExtracting ? '<span class="pill pill-accent" id="pdfExtractProgressText">' + esc(d.pdfProgress || 'Okunuyor...') + '</span>' : '') +
+      '</div>' +
+      '<div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' +
+      '<div class="form-field"><label class="form-label">Yayınevi / Kaynak</label><select data-practice-import="source">' + pubOpts + '</select></div>' +
+      '<div class="form-field"><label class="form-label">Sınav Türü</label><select data-practice-import="examStyle">' +
+      ['AGS Tarzı', 'KPSS Tarzı', 'TYT/AYT Tarzı', 'ÖABT Tarzı'].map((st) => '<option value="' + st + '"' + (d.examStyle === st ? ' selected' : '') + '>' + st + '</option>').join('') +
+      '</select></div>' +
+      '<div class="form-field"><label class="form-label">Varsayılan Ders</label><select data-practice-import="subjectId">' + subOpts + '</select></div>' +
+      '<div class="form-field"><label class="form-label">Varsayılan Konu</label><select data-practice-import="topicId">' + topOpts + '</select></div>' +
+      '<div class="form-field"><label class="form-label">Zorluk</label><select data-practice-import="difficulty">' +
+      '<option value="temel"' + (d.difficulty === 'temel' ? ' selected' : '') + '>Temel</option>' +
+      '<option value="orta"' + (d.difficulty === 'orta' ? ' selected' : '') + '>Orta</option>' +
+      '<option value="zor"' + (d.difficulty === 'zor' ? ' selected' : '') + '>Zor</option>' +
+      '</select></div></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap">' +
+      '<label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.86rem;cursor:pointer">' +
+      '<input type="checkbox" style="width:18px;height:18px;min-height:18px" data-practice-import="autoClassify"' + (d.autoClassify ? ' checked' : '') + '>' +
+      '<span>🧠 Karışık PDF için ders ve konuyu otomatik tahmin et</span></label>' +
+      '<label class="btn btn-primary" style="cursor:pointer">' +
+      (d.pdfExtracting ? '⏳ Çıkarılıyor...' : '📂 1 veya Çoklu PDF Seç ve Soruları Çıkar') +
+      '<input type="file" accept="application/pdf,.pdf" multiple data-action="practice-extract-pdfs"' + (d.pdfExtracting ? ' disabled' : '') + ' style="display:none"></label>' +
+      '</div>' +
+      previewHtml +
+      '</div>'
+    );
+
+    const libHtml = customList.length ? customList.slice(0, 30).map((q) => {
       const s = Store.getSubject(q.subjectId);
       const t = Store.getTopic(q.subjectId, q.topicId);
       return (
@@ -831,9 +1019,10 @@
         '<button type="button" class="btn btn-ghost btn-xs text-danger" data-action="practice-del-custom" data-id="' + esc(q.id) + '">Sil</button>' +
         '</div></div>'
       );
-    }).join('') : '<div class="empty-inline">Henüz kendi eklediğin soru yok. Yukarıdan tekli veya toplu ekleyebilirsin.</div>';
+    }).join('') : '<div class="empty-inline">Henüz bu filtrede eklediğin soru yok. Yukarıdan PDF seçerek anında doldurabilirsin.</div>';
 
     return (
+      extractHero +
       '<section class="grid-2">' +
       '<div class="card">' +
       '<h3 class="card-title" style="margin-bottom:12px">Tek Soru Ekle</h3>' +
@@ -856,12 +1045,19 @@
       '<button type="button" class="btn btn-primary" data-action="practice-import-bulk">📥 Metinden Aktar</button>' +
       '<label class="btn btn-secondary" style="cursor:pointer">📂 JSON Dosyası Yükle<input type="file" accept="application/json,.json" data-action="practice-import-json" style="display:none"></label>' +
       '</div>' +
-      '<div class="topic-tip-box">ℹ️ Yüklediğin tüm sorular yalnızca senin cihazındaki tarayıcı hafızasında (<code>localStorage</code>) saklanır. İçe aktarma sırasında üstteki Ders, Konu ve Kaynak seçimleri varsayılan olarak atanır.</div>' +
+      '<div class="topic-tip-box">ℹ️ Yüklediğin tüm sorular %100 özeldir ve yalnızca kendi cihazındaki <code>localStorage</code>\'da saklanır.</div>' +
       '</div></section>' +
       '<div class="card">' +
-      '<div class="card-header"><div><h3 class="card-title">Kendi Soru Kütüphanem (' + (state.customQuestions || []).length + ' soru)</h3><div class="card-sub">Eklediğin sorular Test Stüdyosu\'nda otomatik görünür</div></div>' +
-      (customList.length ? '<button type="button" class="btn btn-primary btn-sm" data-action="practice-launch-custom">▶ Bu Seti Çöz (' + customList.length + ')</button>' : '') +
+      '<div class="card-header"><div><h3 class="card-title">Kendi Soru Kütüphanem (' + (state.customQuestions || []).length + ' soru)</h3><div class="card-sub">Yayınevi veya derse göre filtreleyip doğrudan çöz</div></div>' +
+      (customList.length ? '<button type="button" class="btn btn-primary btn-sm" data-action="practice-launch-custom">▶ Bu Filtreyle Çöz (' + customList.length + ')</button>' : '') +
       '</div>' +
+      '<div class="filter-bar" style="margin-bottom:12px">' +
+      '<select data-practice-import="filterSource"><option value="all">Tüm Yayınevleri</option>' +
+      allCustomSources.map((src) => '<option value="' + esc(src) + '"' + (d.filterSource === src ? ' selected' : '') + '>' + esc(src) + '</option>').join('') +
+      '</select>' +
+      '<select data-practice-import="filterSubject"><option value="">Tüm Dersler</option>' +
+      state.subjects.map((s) => '<option value="' + esc(s.id) + '"' + (d.filterSubject === s.id ? ' selected' : '') + '>' + esc(s.shortName) + '</option>').join('') +
+      '</select></div>' +
       '<div class="coach-list">' + libHtml + '</div></div>'
     );
   }
@@ -1285,7 +1481,119 @@
       return true;
     }
     if (action === 'practice-launch-custom') {
-      launchQuiz({ mode: 'custom', count: 20, feedback: 'instant', source: 'all' });
+      launchQuiz({
+        mode: 'custom',
+        count: 30,
+        feedback: 'instant',
+        subjectId: stateUI.importDraft.filterSubject || '',
+        source: stateUI.importDraft.filterSource || 'all'
+      });
+      return true;
+    }
+    if (action === 'practice-extract-from-open-pdf') {
+      if (!stateUI.pdf.fileObj) {
+        toast('Önce bir PDF dosyası seç.');
+        return true;
+      }
+      stateUI.importDraft.subjectId = stateUI.pdf.subjectId;
+      stateUI.importDraft.topicId = stateUI.pdf.topicId;
+      stateUI.importDraft.source = stateUI.pdf.publisher === 'Diğer / Kendi Notlarım' && stateUI.pdf.customSource.trim()
+        ? stateUI.pdf.customSource.trim()
+        : stateUI.pdf.publisher;
+      stateUI.subtab = 'import';
+      runPdfExtraction([stateUI.pdf.fileObj]);
+      return true;
+    }
+    if (action === 'practice-extract-toggle') {
+      const tid = target.getAttribute('data-tid');
+      const it = stateUI.importDraft.extractedItems.find((x) => x.tempId === tid);
+      if (it) {
+        it.selected = !it.selected;
+        rerender();
+      }
+      return true;
+    }
+    if (action === 'practice-extract-set-ans') {
+      const tid = target.getAttribute('data-tid');
+      const ans = Number(target.getAttribute('data-ans'));
+      const it = stateUI.importDraft.extractedItems.find((x) => x.tempId === tid);
+      if (it && ans >= 0 && ans <= 4) {
+        it.answer = ans;
+        rerender();
+      }
+      return true;
+    }
+    if (action === 'practice-extract-apply-key') {
+      const d = stateUI.importDraft;
+      const letters = QuestionBank.parseAnswerKey(d.previewKeyText, d.extractedItems.length);
+      if (!letters.length) {
+        toast('Geçerli cevap anahtarı bulunamadı (A-E).');
+        return true;
+      }
+      const map = { A: 0, B: 1, C: 2, D: 3, E: 4 };
+      let updated = 0;
+      d.extractedItems.forEach((it, idx) => {
+        const ltr = letters[idx];
+        if (ltr && map[ltr] !== undefined) {
+          it.answer = map[ltr];
+          updated += 1;
+        }
+      });
+      toast(updated + ' sorunun cevabı eşleştirildi! 🔑');
+      rerender();
+      return true;
+    }
+    if (action === 'practice-extract-clear') {
+      stateUI.importDraft.extractedItems = [];
+      stateUI.importDraft.extractStats = null;
+      stateUI.importDraft.previewKeyText = '';
+      rerender();
+      return true;
+    }
+    if (action === 'practice-extract-commit' || action === 'practice-extract-commit-play') {
+      const d = stateUI.importDraft;
+      const ready = d.extractedItems.filter((q) => q.selected && q.answer >= 0 && q.answer <= 4);
+      if (!ready.length) {
+        toast('Cevabı belirlenmiş en az 1 soru seçmelisin.');
+        return true;
+      }
+      const toSave = ready.map((q) => ({
+        id: Store.uid('pdfq'),
+        subjectId: q.subjectId,
+        topicId: q.topicId,
+        source: q.source,
+        examStyle: q.examStyle,
+        difficulty: q.difficulty,
+        stem: q.stem,
+        options: q.options,
+        answer: q.answer,
+        explanation: q.explanation || ''
+      }));
+      const added = Store.addCustomQuestions(toSave);
+      d.extractedItems = [];
+      d.extractStats = null;
+      d.previewKeyText = '';
+      toast(added + ' soru kendi soru bankana eklendi! 🎉');
+
+      if (action === 'practice-extract-commit-play' && added > 0) {
+        stateUI.subtab = 'quiz';
+        stateUI.session = {
+          status: 'active',
+          mode: 'custom',
+          feedback: 'instant',
+          questions: toSave,
+          index: 0,
+          answers: {},
+          eliminated: {},
+          flagged: {},
+          errorTags: {},
+          elapsedSec: 0,
+          logged: false,
+          summary: null
+        };
+        startQuizTimer();
+      }
+      rerender();
       return true;
     }
     return false;
@@ -1308,6 +1616,12 @@
       stateUI.pdf.scanSaved = false;
       toast('PDF yüklendi — istersen "✓ / ✗ İşaretlerini Otomatik Tara"ya bas!');
       rerender();
+      return true;
+    }
+    if (action === 'practice-extract-pdfs') {
+      if (el.files && el.files.length) {
+        runPdfExtraction(el.files);
+      }
       return true;
     }
     if (action === 'practice-import-json') {
@@ -1352,10 +1666,12 @@
     }
     if (el.hasAttribute('data-practice-import')) {
       const k = el.getAttribute('data-practice-import');
-      stateUI.importDraft[k] = el.value;
+      stateUI.importDraft[k] = el.type === 'checkbox' ? el.checked : el.value;
       if (k === 'subjectId') {
         const s = Store.getSubject(el.value);
         stateUI.importDraft.topicId = s && s.topics[0] ? s.topics[0].id : '';
+        rerender();
+      } else if (k === 'filterSubject' || k === 'filterSource') {
         rerender();
       }
       return true;
@@ -1369,8 +1685,9 @@
       stateUI.pdf[k] = el.value;
       return true;
     }
-    if (el.getAttribute('data-practice-import') === 'bulkText') {
-      stateUI.importDraft.bulkText = el.value;
+    const impK = el.getAttribute('data-practice-import');
+    if (impK === 'bulkText' || impK === 'previewKeyText') {
+      stateUI.importDraft[impK] = el.value;
       return true;
     }
     return false;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ags-akademi-v3';
+const CACHE_NAME = 'ags-akademi-v4';
 const ASSETS = [
   './',
   './index.html',

@@ -610,10 +610,376 @@
     return { rawC, rawW, ignored, correct, wrong, blank, total: effectiveTotal, net, acc };
   }
 
+  // ========= PDF -> SORU BANKASI OTOMATİK ÇIKARICI (2 SÜTUN + CEVAP ANAHTARI + KONU TAHMİNİ) =========
+
+  const TOPIC_KEYWORDS = [
+    { s: 'egitim', t: 'eb-temeller', kw: ['daimicilik', 'esasicilik', 'ilerlemecilik', 'yeniden kurmacılık', 'pragmatizm', 'idealizm', 'realizm', 'eğitim felsefesi', 'toplumsal temel', 'natüralizm'] },
+    { s: 'egitim', t: 'eb-gelisim', kw: ['piaget', 'vygotsky', 'erikson', 'kohlberg', 'korunum', 'nesne sürekliliği', 'benmerkezci', 'yakınsak gelişim', 'özümleme', 'uyma', 'olgunlaşma', 'bilişsel gelişim', 'ahlak gelişim'] },
+    { s: 'egitim', t: 'eb-ogrenme', kw: ['pekiştirme', 'koşullanma', 'klasik koşullanma', 'edimsel', 'sönme', 'kendiliğinden geri gelme', 'gölgeleme', 'ayırt etme', 'genelleme', 'thorndike', 'skinner', 'pavlov', 'bandura', 'sosyal öğrenme', 'bilgiyi işleme'] },
+    { s: 'egitim', t: 'eb-oyt', kw: ['altı şapka', 'istasyon tekniği', 'balık kılçığı', 'beyin fırtınası', 'örnek olay', 'konuşma halkası', 'akvaryum', 'köşeleme', 'rulman', 'görüş geliştirme', 'mikro öğretim', 'jigsaw', 'ishikawa', 'öğretim yöntem'] },
+    { s: 'egitim', t: 'eb-olcme', kw: ['geçerlik', 'güvenirlik', 'kullanışlılık', 'standart sapma', 'varyans', 'aritmetik ortalama', 'medyan', 'mod', 'ayırt edicilik', 'madde güçlük', 'rjx', 'bağıl değerlendirme', 'mutlak değerlendirme', 'kapsam geçer', 'ölçme aracı'] },
+    { s: 'egitim', t: 'eb-program', kw: ['bloom', 'taksonomi', 'sınama durumları', 'eğitim durumları', 'program geliştirme', 'program okuryazar', 'örtük program', 'hedef-içerik', 'kazanım'] },
+    { s: 'egitim', t: 'eb-rehberlik', kw: ['rehberlik', 'psikolojik danışma', 'önleyici', 'iyileştirici', 'çare bulucu', 'bireyi tanıma', 'gizlilik ilkesi', 'gönüllülük', 'özel eğitim', 'kaynaştırma', 'ram'] },
+    { s: 'egitim', t: 'eb-sinif', kw: ['sınıf yönetimi', 'istenmeyen davranış', 'önlemsel', 'gelişimsel model', 'tepkisel', 'bütünsel model', 'göz teması', 'fiziksel yakınlık'] },
+    { s: 'egitim', t: 'eb-teknoloji', kw: ['yaşantı konisi', 'dale', 'assure', 'öğretim teknolojisi', 'materyal tasarım', 'görsel materyal', 'çoklu ortam'] },
+    { s: 'egitim', t: 'eb-tme', kw: ['örgün eğitim', 'yaygın eğitim', 'sargın eğitim', 'teşkilat şeması', 'millî eğitim sistemi', 'meb merkez'] },
+    { s: 'egitim', t: 'eb-maarif', kw: ['maarif modeli', 'türkiye yüzyılı', 'erdem-değer-eylem', 'çatı değer', 'bütüncül eğitim', 'kavramsal beceri', 'alan becerisi', 'sosyal-duygusal öğrenme'] },
+
+    { s: 'mevzuat', t: 'mv-7528', kw: ['7528', 'öğretmenlik mesleği kanunu', 'millî eğitim akademisi', 'milli eğitim akademisi', 'hazırlık eğitimi', 'uzman öğretmen', 'başöğretmen', 'kariyer basamak'] },
+    { s: 'mevzuat', t: 'mv-1739', kw: ['1739', 'millî eğitim temel kanunu', 'genellik ve eşitlik', 'fırsat ve imkân eşitliği', 'yöneltme ilkesi', 'karma eğitim'] },
+    { s: 'mevzuat', t: 'mv-222', kw: ['222 sayılı', 'ilköğretim ve eğitim kanunu', 'mecburi ilköğretim', 'veli veya vasi', '180 iş günü', 'ders yılı'] },
+    { s: 'mevzuat', t: 'mv-anayasa', kw: ['1982 anayasası', '2709', 'tbmm', 'milletvekili', 'çekirdek hak', 'masumiyet karinesi', 'anayasa mahkemesi', 'cumhurbaşkanı', 'yasama', 'yürütme', 'yargı', 'temel hak ve ödev'] },
+    { s: 'mevzuat', t: 'mv-insan', kw: ['aihm', 'avrupa insan hakları', 'insan hakları evrensel', 'iç hukuk yolları', '10 aralık 1948', 'insan hakları'] },
+
+    { s: 'tarih', t: 'tr-oncesi', kw: ['kut anlayışı', 'kurultay', 'töre', 'orhun', 'kök türk', 'göktürk', 'uygur', 'asya hun', 'karahanlı', 'gazneli', 'selçuklu', 'tigin'] },
+    { s: 'tarih', t: 'tr-osmanli', kw: ['osmanlı', 'sened-i ittifak', 'tanzimat', 'ıslahat fermanı', 'kanun-ı esasi', 'meşrutiyet', 'padişah', 'divan-ı hümayun', 'tımar', 'devşirme', 'yenicer', 'yeniçeri'] },
+    { s: 'tarih', t: 'tr-milli', kw: ['millî mücadele', 'kurtuluş savaşı', 'erzurum kongresi', 'sivas kongresi', 'amasya genelgesi', 'lozan', 'mondros', 'sevr', 'sakarya', 'inönü savaşı', 'büyük taarruz'] },
+    { s: 'tarih', t: 'tr-inkilap', kw: ['tevhid-i tedrisat', 'medeni kanun', 'harf inkılabı', 'saltanatın kaldırılması', 'cumhuriyetin ilanı', 'halkçılık', 'laiklik', 'devletçilik', 'milliyetçilik', 'inkılapçılık', 'atatürk ilke'] },
+    { s: 'tarih', t: 'tr-cagdas', kw: ['soğuk savaş', 'nato', 'varşova paktı', 'birleşmiş milletler', 'ii. dünya savaşı', 'i. dünya savaşı', 'bağlantısızlar', 'yumuşama dönemi', 'yumusama'] },
+
+    { s: 'cografya', t: 'cg-konum', kw: ['mutlak konum', 'matematik konum', 'özel konum', 'göreceli konum', 'enine kıyı', 'boyuna kıyı', 'fiyort', 'kızılırmak', 'fırat', 'dicle', 'akarsu', 'plato', 'ova', 'dağlık', 'kuzey anadolu'] },
+    { s: 'cografya', t: 'cg-iklim', kw: ['akdeniz iklimi', 'karadeniz iklimi', 'karasal iklim', 'maki', 'bozkır', 'karayel', 'poyraz', 'yıldız', 'lodos', 'kıble', 'samyeli', 'föhn', 'yağış', 'bitki örtüsü', 'yerel rüzgâr'] },
+    { s: 'cografya', t: 'cg-nufus', kw: ['dağınık yerleşme', 'toplu yerleşme', 'seyrek nüfus', 'yoğun nüfus', 'hakkâri', 'menteşe', 'çukurova', 'çatalca', 'göç', 'kırsal yerleşme', 'nüfus yoğunluğu'] },
+    { s: 'cografya', t: 'cg-ekonomi', kw: ['bor mineralleri', 'taş kömürü', 'linyit', 'boksit', 'çay tarımı', 'fındık', 'zeytin', 'pamuk', 'hidroelektrik', 'termik santral', 'yenilenebilir', 'demir yolu', 'liman', 'tarım'] },
+
+    { s: 'sozel', t: 'sz-mantik', kw: ['bir sırada', 'oturacaktır', 'pazartesiden cumaya', 'hangi gün', 'kesinlikle yanlıştır', 'kesinlikle doğrudur', 'arasında en az', 'hemen sağında', 'hemen solunda'] },
+    { s: 'sozel', t: 'sz-paragraf', kw: ['bu parçanın', 'parçada', 'ana düşüncesi', 'yardımcı düşünce', 'değinilmemiştir', 'söylenemez', 'çıkarılamaz', 'vurgulanmaktadır', 'yazar aşağıdakilerden'] },
+    { s: 'sozel', t: 'sz-anlatim', kw: ['anlatım biçimi', 'betimleme', 'öyküleme', 'tartışma', 'tanık gösterme', 'örnekleme', 'düşünceyi geliştirme'] },
+    { s: 'sozel', t: 'sz-cumle', kw: ['amaç-sonuç', 'neden-sonuç', 'koşul-sonuç', 'kesin olarak çıkarılabilir', 'cümlesinde', 'cümleden', 'anlam ilişkisi', 'örtülü anlam'] },
+    { s: 'sozel', t: 'sz-sozcuk', kw: ['sözcüğünün anlamı', 'altı çizili', 'deyim', 'mecaz anlam', 'gerçek anlam', 'söz öbeği', 'duruluk'] },
+
+    { s: 'sayisal', t: 'sy-geometri', kw: ['dik üçgen', 'hipotenüs', 'dikdörtgen', 'çevresi', 'alanı kaç', 'cm²', 'cm', 'kare', 'daire dilimi', 'merkez açı', 'yamuk', 'köşegen'] },
+    { s: 'sayisal', t: 'sy-grafik', kw: ['daire grafiği', 'sütun grafiği', 'tablo', 'ortalaması', 'grafiğe göre', 'yüzde dağılımı'] },
+    { s: 'sayisal', t: 'sy-problemler', kw: ['annenin yaşı', 'yaşının', 'yıl sonra', 'soru bankasının', 'kalan soruların', 'hareket', 'hızı', 'havuz', 'işçi'] },
+    { s: 'sayisal', t: 'sy-oran', kw: ['indirim', 'zam', 'kâr', 'zarar', 'etiket fiyatı', 'oranı', '%20', '%10', 'yüzde'] },
+    { s: 'sayisal', t: 'sy-mantik', kw: ['dizinin ilk', 'terim kaç', 'işlem', 'kural', 'örüntü', 'mantıksal'] },
+    { s: 'sayisal', t: 'sy-temel', kw: ['işleminin sonucu', 'kaçtır?', 'toplamı aşağıdakilerden', 'rasyonel', 'üslü', 'köklü', 'faktöriyel', 'asal sayı', 'bölünebilme', 'ekok', 'ebob'] }
+  ];
+
+  function classifyQuestionTopic(text, fallbackSubjectId, fallbackTopicId) {
+    const low = String(text || '').toLocaleLowerCase('tr-TR');
+    let best = null;
+    let bestScore = 0;
+
+    TOPIC_KEYWORDS.forEach((entry) => {
+      let score = 0;
+      entry.kw.forEach((k) => {
+        if (low.includes(k)) score += (k.includes(' ') ? 2.2 : 1.3);
+      });
+      if (score > bestScore) {
+        bestScore = score;
+        best = entry;
+      }
+    });
+
+    if (best && bestScore >= 1.3) {
+      return { subjectId: best.s, topicId: best.t };
+    }
+    return {
+      subjectId: fallbackSubjectId || 'egitim',
+      topicId: fallbackTopicId || ''
+    };
+  }
+
+  function groupItemsIntoLines(items) {
+    if (!items.length) return [];
+    const sorted = items.slice().sort((a, b) => (b.y - a.y) || (a.x - b.x));
+    const lines = [];
+    const yTol = 4.6;
+
+    sorted.forEach((it) => {
+      let line = lines.length ? lines[lines.length - 1] : null;
+      if (!line || Math.abs(line.y - it.y) > yTol) {
+        line = { y: it.y, items: [] };
+        lines.push(line);
+      }
+      line.items.push(it);
+    });
+
+    return lines.map((line) => {
+      line.items.sort((a, b) => a.x - b.x);
+      let joined = '';
+      let prevEnd = null;
+      line.items.forEach((it) => {
+        if (prevEnd !== null) {
+          const gap = it.x - prevEnd;
+          if (gap > 2.2) joined += (gap > 16 ? '   ' : ' ');
+        }
+        joined += it.str;
+        prevEnd = it.x + (it.w || it.str.length * 4);
+      });
+      return joined.replace(/\s+\n/g, '\n').trim();
+    }).filter(Boolean);
+  }
+
+  function extractPageLines(textContent, pageWidth, pageHeight) {
+    const raw = (textContent && textContent.items) || [];
+    const items = [];
+    raw.forEach((it) => {
+      const str = String(it.str || '');
+      if (!str.trim()) return;
+      const x = it.transform ? it.transform[4] : 0;
+      const y = it.transform ? it.transform[5] : 0;
+      // Filter header/footer page numbers & watermarks
+      if (y > pageHeight * 0.955 || y < pageHeight * 0.038) return;
+      items.push({ str, x, y, w: it.width || 0 });
+    });
+
+    if (!items.length) return [];
+
+    // Detect 2-column Turkish exam layout via center gutter check
+    const mid = pageWidth * 0.50;
+    const leftCount = items.filter((it) => (it.x + it.w * 0.5) < pageWidth * 0.45).length;
+    const rightCount = items.filter((it) => it.x > pageWidth * 0.53).length;
+    const crossingMid = items.filter((it) => it.x < pageWidth * 0.45 && (it.x + it.w) > pageWidth * 0.57 && it.str.trim().length > 10).length;
+    const isTwoCol = leftCount >= 8 && rightCount >= 8 && crossingMid <= 2;
+
+    if (isTwoCol) {
+      const leftItems = items.filter((it) => it.x < mid - 4);
+      const rightItems = items.filter((it) => it.x >= mid - 4);
+      return groupItemsIntoLines(leftItems).concat(groupItemsIntoLines(rightItems));
+    }
+    return groupItemsIntoLines(items);
+  }
+
+  function extractAnswerKeyFromLines(allLines) {
+    const keyMap = {};
+    const letterToIdx = { A: 0, B: 1, C: 2, D: 3, E: 4 };
+
+    // Find answer key start if explicitly labeled
+    let startIdx = Math.max(0, allLines.length - 120);
+    for (let i = allLines.length - 1; i >= 0; i--) {
+      if (/(?:CEVAP|YANIT)\s*ANAHTAR/i.test(allLines[i])) {
+        startIdx = i;
+        break;
+      }
+    }
+
+    const tail = allLines.slice(startIdx);
+
+    // Format 1: Numbered pairs like "1.A 2.C 3.D" / "1-A 2-C" / "1) A"
+    tail.forEach((line) => {
+      const pairs = line.match(/\b(\d{1,3})\s*[-.:)\s]\s*([A-E])\b/g);
+      if (pairs && pairs.length >= 2) {
+        pairs.forEach((p) => {
+          const m = p.match(/^(\d{1,3})\s*[-.:)\s]\s*([A-E])$/);
+          if (m) {
+            const num = parseInt(m[1], 10);
+            if (num >= 1 && num <= 200) keyMap[num] = letterToIdx[m[2]];
+          }
+        });
+      }
+    });
+
+    // Format 2: Tabular 2-row grids ("1 2 3 4 5" followed by "A C D B E")
+    for (let i = 0; i + 1 < tail.length; i++) {
+      const nums = tail[i].match(/^\s*(\d{1,3}(?:\s+\d{1,3}){2,})\s*$/);
+      const ltrs = tail[i + 1].match(/^\s*([A-E](?:\s+[A-E]){2,})\s*$/);
+      if (nums && ltrs) {
+        const nArr = nums[1].trim().split(/\s+/).map(Number);
+        const lArr = ltrs[1].trim().split(/\s+/);
+        if (nArr.length === lArr.length) {
+          for (let k = 0; k < nArr.length; k++) {
+            if (nArr[k] >= 1 && nArr[k] <= 200) keyMap[nArr[k]] = letterToIdx[lArr[k]];
+          }
+        }
+      }
+    }
+
+    return keyMap;
+  }
+
+  function splitInlineOptions(line) {
+    // Split lines like "A) 12   B) 18   C) 24" into individual option segments
+    const parts = line.split(/(?=(?:^|\s{2,})[A-E][).:-]\s+)/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2) return parts;
+    // Also handle single space before B) C) D) E) when A) is present
+    if (/^A[).]\s+/.test(line) && /\s+B[).]\s+/.test(line)) {
+      return line.split(/\s+(?=[B-E][).]\s+)/).map((p) => p.trim()).filter(Boolean);
+    }
+    return [line];
+  }
+
+  function parseExamLines(allLines, keyMap, opts) {
+    const o = opts || {};
+    const letterToIdx = { A: 0, B: 1, C: 2, D: 3, E: 4 };
+    const questions = [];
+    let current = null;
+    let stopAtKey = false;
+    let skippedCount = 0;
+
+    function flushCurrent() {
+      if (!current) return;
+      const stem = current.stemLines.join(' ').replace(/\s+/g, ' ').trim();
+      const hasAllFive = [0, 1, 2, 3, 4].every((k) => current.opts[k] && current.opts[k].trim().length > 0);
+      if (stem.length >= 12 && hasAllFive) {
+        let ans = current.answer;
+        if (ans < 0 && keyMap && keyMap[current.num] !== undefined) {
+          ans = keyMap[current.num];
+        }
+        const combinedText = stem + ' ' + current.opts.join(' ');
+        const cls = o.autoClassify
+          ? classifyQuestionTopic(combinedText, o.subjectId, o.topicId)
+          : { subjectId: o.subjectId || 'egitim', topicId: o.topicId || '' };
+
+        questions.push({
+          tempId: 'ext_' + current.num + '_' + questions.length + '_' + Math.random().toString(36).slice(2, 6),
+          num: current.num,
+          selected: true,
+          subjectId: cls.subjectId,
+          topicId: cls.topicId,
+          source: o.source || 'Diğer / Kendi Notlarım',
+          examStyle: o.examStyle || 'AGS Tarzı',
+          difficulty: o.difficulty || 'orta',
+          stem,
+          options: [0, 1, 2, 3, 4].map((k) => current.opts[k].trim()),
+          answer: ans,
+          explanation: current.expLines.join(' ').replace(/\s+/g, ' ').trim()
+        });
+      } else {
+        skippedCount += 1;
+      }
+      current = null;
+    }
+
+    for (let i = 0; i < allLines.length; i++) {
+      const rawLine = allLines[i].trim();
+      if (!rawLine) continue;
+
+      if (/(?:CEVAP|YANIT)\s*ANAHTAR/i.test(rawLine)) {
+        stopAtKey = true;
+        flushCurrent();
+        continue;
+      }
+      if (stopAtKey) continue;
+
+      // Ignore obvious exam-cover headers / copyright footers
+      if (/^(?:TEST\s+\d+|SÜRE:|TOPLAM\s+SORU)/i.test(rawLine)) continue;
+
+      // New question start: Arabic digits only (never Roman numerals I., II., III.)
+      const qStart = rawLine.match(/^(\d{1,3})\s*[.)]\s+(.+)$/);
+      const isOptionSeq = current && current.phase === 'opt' && current.opts[4];
+      if (qStart) {
+        const qNum = parseInt(qStart[1], 10);
+        const looksLikeNext = !current || isOptionSeq || qNum === current.num + 1 || qNum === 1;
+        if (qNum >= 1 && qNum <= 150 && looksLikeNext) {
+          flushCurrent();
+          current = {
+            num: qNum,
+            stemLines: [qStart[2].trim()],
+            opts: ['', '', '', '', ''],
+            lastOptIdx: -1,
+            answer: -1,
+            expLines: [],
+            phase: 'stem'
+          };
+          continue;
+        }
+      }
+
+      if (!current) continue;
+
+      const ansMatch = rawLine.match(/^(?:Cevap|Doğru\s*Cevap|Yanıt)\s*[:=-]\s*([A-Ea-e])/i);
+      const expMatch = rawLine.match(/^(?:Açıklama|Çözüm)\s*[:=-]\s*(.+)/i);
+      if (ansMatch) {
+        current.answer = letterToIdx[ansMatch[1].toUpperCase()];
+        current.phase = 'meta';
+        continue;
+      }
+      if (expMatch) {
+        current.expLines.push(expMatch[1].trim());
+        current.phase = 'exp';
+        continue;
+      }
+
+      const chunks = splitInlineOptions(rawLine);
+      let consumedAsOpt = false;
+      chunks.forEach((chunk) => {
+        const optM = chunk.match(/^([A-E])[).:-]\s*(.+)/);
+        if (optM) {
+          const oi = letterToIdx[optM[1]];
+          current.opts[oi] = optM[2].trim();
+          current.lastOptIdx = oi;
+          current.phase = 'opt';
+          consumedAsOpt = true;
+        } else if (consumedAsOpt && current.lastOptIdx >= 0) {
+          current.opts[current.lastOptIdx] += ' ' + chunk;
+        }
+      });
+      if (consumedAsOpt) continue;
+
+      if (current.phase === 'stem') {
+        current.stemLines.push(rawLine);
+      } else if (current.phase === 'opt' && current.lastOptIdx >= 0 && current.lastOptIdx < 5) {
+        current.opts[current.lastOptIdx] += ' ' + rawLine;
+      } else if (current.phase === 'exp') {
+        current.expLines.push(rawLine);
+      }
+    }
+
+    flushCurrent();
+    return { questions, skippedCount };
+  }
+
+  async function extractQuestionsFromPdf(file, opts, onProgress) {
+    const o = opts || {};
+    const maxPages = Math.min(80, Math.max(1, Number(o.maxPages) || 60));
+    const arrayBuffer = await file.arrayBuffer();
+    const pdfjsLib = await ensurePdfJs();
+
+    if (!pdfjsLib) {
+      return {
+        ok: false,
+        reason: 'offline_no_pdfjs',
+        fileName: file.name,
+        message: 'PDF metin çıkarıcı (PDF.js) henüz önbellekte değil. İlk kullanımda 1 kez internete bağlıyken açman yeterli; sonrasında iPad\'de tamamen çevrimdışı çalışır.'
+      };
+    }
+
+    const doc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const totalPages = doc.numPages;
+    const pagesToScan = Math.min(totalPages, maxPages);
+    const allLines = [];
+    let totalChars = 0;
+
+    for (let pageNum = 1; pageNum <= pagesToScan; pageNum++) {
+      if (typeof onProgress === 'function') {
+        onProgress({ page: pageNum, total: pagesToScan, fileName: file.name });
+      }
+      const page = await doc.getPage(pageNum);
+      const vp = page.getViewport({ scale: 1.0 });
+      const tc = await page.getTextContent();
+      const lines = extractPageLines(tc, vp.width, vp.height);
+      lines.forEach((l) => {
+        totalChars += l.length;
+        allLines.push(l);
+      });
+    }
+
+    const isLikelyScannedImage = totalChars < Math.max(120, pagesToScan * 40);
+    const keyMap = extractAnswerKeyFromLines(allLines);
+    const { questions, skippedCount } = parseExamLines(allLines, keyMap, o);
+
+    return {
+      ok: true,
+      fileName: file.name,
+      pageCount: totalPages,
+      scannedPages: pagesToScan,
+      totalChars,
+      isLikelyScannedImage,
+      answerKeyFoundCount: Object.keys(keyMap).length,
+      skippedCount,
+      questions
+    };
+  }
+
   window.AGS.PdfScanner = {
     ensurePdfJs,
     scanPdfFile,
     scanPdfRawBytes,
-    summarize
+    summarize,
+    extractQuestionsFromPdf,
+    classifyQuestionTopic
   };
 })();
+

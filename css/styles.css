@@ -1600,6 +1600,66 @@ table.data-table {
 .scan-box.wrong .scan-box-tag { background: var(--danger); }
 .scan-box.ignored .scan-box-tag { background: #64748B; }
 
+/* PDF -> Question Bank Auto-Extractor */
+.extract-hero-card {
+  border-color: var(--success);
+  background: linear-gradient(180deg, var(--success-soft) 0%, var(--card) 96px);
+}
+.extract-key-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.extract-key-bar input {
+  flex: 1;
+  min-width: 220px;
+}
+.extract-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 58dvh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.extract-item-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--success);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  padding: 12px 14px;
+}
+.extract-item-card.missing-ans {
+  border-left-color: var(--danger);
+}
+.extract-item-card.muted-card {
+  opacity: 0.5;
+  border-left-color: var(--border-strong);
+}
+.extract-ans-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ext-ans-btn {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--card);
+  color: var(--text-secondary);
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.ext-ans-btn.active {
+  background: var(--success);
+  color: #FFFFFF;
+  border-color: var(--success);
+}
+
 @media (max-width: 1024px) {
   .pdf-opt-split { grid-template-columns: 1fr; }
   .pdf-frame { height: 50dvh; min-height: 320px; }
