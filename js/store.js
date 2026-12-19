@@ -54,9 +54,7 @@
         focusSubjectIds: [],
         includeWeeklyMock: true
       },
-      weeklyPlan: null,
-      customQuestions: [],
-      solvedQuestionHistory: {}
+      weeklyPlan: null
     };
   }
 
@@ -84,9 +82,7 @@
       mockExams: Array.isArray(raw.mockExams) ? raw.mockExams : [],
       studySessions: Array.isArray(raw.studySessions) ? raw.studySessions : [],
       planConfig: Object.assign({}, def.planConfig, raw.planConfig || {}),
-      weeklyPlan: raw.weeklyPlan && Array.isArray(raw.weeklyPlan.days) ? raw.weeklyPlan : null,
-      customQuestions: Array.isArray(raw.customQuestions) ? raw.customQuestions : [],
-      solvedQuestionHistory: raw.solvedQuestionHistory && typeof raw.solvedQuestionHistory === 'object' ? raw.solvedQuestionHistory : {}
+      weeklyPlan: raw.weeklyPlan && Array.isArray(raw.weeklyPlan.days) ? raw.weeklyPlan : null
     };
   }
 
@@ -653,55 +649,6 @@
     notify();
   }
 
-  function addCustomQuestions(items) {
-    if (!Array.isArray(items) || !items.length) return 0;
-    const added = [];
-    items.forEach((raw) => {
-      if (!raw || typeof raw !== 'object') return;
-      const stem = String(raw.stem || '').trim();
-      const opts = Array.isArray(raw.options) ? raw.options.map((o) => String(o == null ? '' : o).trim()) : [];
-      const ans = Number(raw.answer);
-      if (!stem || opts.length !== 5 || opts.some((o) => !o) || !Number.isInteger(ans) || ans < 0 || ans > 4) return;
-      added.push({
-        id: raw.id || uid('cq'),
-        subjectId: raw.subjectId || 'egitim',
-        topicId: raw.topicId || '',
-        source: String(raw.source || 'Diğer / Kendi Notlarım').trim(),
-        examStyle: String(raw.examStyle || 'AGS Tarzı').trim(),
-        difficulty: ['temel', 'orta', 'zor'].includes(raw.difficulty) ? raw.difficulty : 'orta',
-        stem,
-        options: opts,
-        answer: ans,
-        explanation: String(raw.explanation || '').trim(),
-        createdAt: raw.createdAt || new Date().toISOString()
-      });
-    });
-    if (!added.length) return 0;
-    state.customQuestions = added.concat(state.customQuestions);
-    notify();
-    return added.length;
-  }
-
-  function deleteCustomQuestion(id) {
-    state.customQuestions = state.customQuestions.filter((q) => q.id !== id);
-    notify();
-  }
-
-  function recordQuestionResults(resultsArray) {
-    if (!Array.isArray(resultsArray) || !resultsArray.length) return;
-    const now = new Date().toISOString();
-    resultsArray.forEach((r) => {
-      if (!r || !r.questionId) return;
-      const prev = state.solvedQuestionHistory[r.questionId] || { attempts: 0, correct: 0, lastResult: 'blank', lastAt: now };
-      prev.attempts += 1;
-      if (r.result === 'correct') prev.correct += 1;
-      prev.lastResult = r.result;
-      prev.lastAt = now;
-      state.solvedQuestionHistory[r.questionId] = prev;
-    });
-    notify();
-  }
-
   function resetAllData() {
     state = createDefaultState();
     notify();
@@ -736,9 +683,6 @@
     addCustomPlanBlock,
     movePlanBlock,
     deletePlanBlock,
-    addCustomQuestions,
-    deleteCustomQuestion,
-    recordQuestionResults,
     exportJSON,
     importJSON,
     exportCSV,

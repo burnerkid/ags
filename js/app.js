@@ -1,12 +1,11 @@
 (function () {
   window.AGS = window.AGS || {};
 
-  const { Curriculum, Store, Analyzer, Planner, Charts, Timer, Practice } = window.AGS;
+  const { Curriculum, Store, Analyzer, Planner, Charts, Timer } = window.AGS;
 
   const NAV_ITEMS = [
     { id: 'dashboard', label: 'Özet', short: 'Özet', icon: '📊', sub: 'MEB-AGS Hazırlık Paneli' },
     { id: 'planner', label: 'Programım', short: 'Program', icon: '📅', sub: 'Analize Göre Otomatik Çalışma Programı' },
-    { id: 'practice', label: 'Soru Çöz', short: 'Çöz', icon: '✏️', sub: 'Özgün AGS Testleri, PDF + Optik Form ve Soru Setleri' },
     { id: 'logs', label: 'Soru Takibi', short: 'Sorular', icon: '✅', sub: 'Ders ve Konu Bazlı Soru Günlüğü' },
     { id: 'subjects', label: 'Ders & Konular', short: 'Konular', icon: '📚', sub: 'Müfredat, Durum ve Konu Notları' },
     { id: 'analysis', label: 'Analiz & Koç', short: 'Analiz', icon: '🧠', sub: 'Eksik, Hız ve Hata Tipi Raporu' },
@@ -122,8 +121,8 @@
     // Mobile Bottom Tabbar (5 primary + More)
     const tabbar = document.getElementById('bottomTabbar');
     if (tabbar) {
-      const mainTabs = ['dashboard', 'planner', 'practice', 'logs', 'analysis'];
-      const isMoreActive = ['subjects', 'mocks', 'focus', 'settings'].includes(ui.view);
+      const mainTabs = ['dashboard', 'planner', 'logs', 'analysis', 'subjects'];
+      const isMoreActive = ['mocks', 'focus', 'settings'].includes(ui.view);
       tabbar.innerHTML = mainTabs.map((id) => {
         const item = NAV_ITEMS.find((n) => n.id === id);
         return (
@@ -226,8 +225,7 @@
         : 'Düzenli soru girişi yaptıkça koçun eksiklerini, unutma riski olan konuları ve en hızlı net artış fırsatlarını otomatik tespit edecek.') +
       '</p>' +
       '<div class="hero-actions">' +
-      '<button type="button" class="btn btn-white btn-sm" data-action="navigate" data-view="practice">✏️ Soru Çöz</button>' +
-      '<button type="button" class="btn btn-glass btn-sm" data-action="open-log-modal">+ Hızlı Soru Ekle</button>' +
+      '<button type="button" class="btn btn-white btn-sm" data-action="open-log-modal">+ Hızlı Soru Ekle</button>' +
       '<button type="button" class="btn btn-glass btn-sm" data-action="navigate" data-view="planner">📅 Programımı Gör</button>' +
       '</div></div>' +
       '<div class="hero-rings">' +
@@ -1254,7 +1252,7 @@
     }
 
     if (ui.mobileMoreOpen) {
-      const moreIds = ['subjects', 'mocks', 'focus', 'settings'];
+      const moreIds = ['mocks', 'focus', 'settings'];
       root.innerHTML = (
         '<div class="drawer-panel">' +
         '<div style="display:flex;justify-content:space-between;align-items:center">' +
@@ -1306,9 +1304,8 @@
       '<ul class="pb-tactics">' + t.prescription.tactics.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
       '<div class="form-field"><label class="form-label">Konu Notlarım</label>' +
       '<textarea rows="3" data-action="set-topic-note" data-subject="' + esc(t.subjectId) + '" data-topic="' + esc(t.id) + '" placeholder="Püf noktalarını buraya not al...">' + esc(t.notes) + '</textarea></div>' +
-      '<div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap">' +
-      '<button type="button" class="btn btn-primary" style="flex:1" data-action="start-topic-quiz" data-subject="' + esc(t.subjectId) + '" data-topic="' + esc(t.id) + '">✏️ Bu Konudan Test Çöz</button>' +
-      '<button type="button" class="btn btn-secondary" data-action="open-log-modal" data-subject="' + esc(t.subjectId) + '" data-topic="' + esc(t.id) + '">+ Soru Ekle</button>' +
+      '<div style="display:flex;gap:8px;margin-top:auto">' +
+      '<button type="button" class="btn btn-primary" style="flex:1" data-action="open-log-modal" data-subject="' + esc(t.subjectId) + '" data-topic="' + esc(t.id) + '">+ Soru Ekle</button>' +
       '<button type="button" class="btn btn-secondary" data-action="timer-from-block" data-subject="' + esc(t.subjectId) + '" data-topic="' + esc(t.id) + '" data-min="25" data-title="' + esc(t.name) + '">⏱️ 25 dk</button>' +
       '</div></div>'
     );
@@ -1327,7 +1324,6 @@
     let html = '';
     if (ui.view === 'dashboard') html = renderDashboard(state, analysis);
     else if (ui.view === 'planner') html = renderPlanner(state, analysis);
-    else if (ui.view === 'practice') html = Practice ? Practice.render(state, analysis) : '';
     else if (ui.view === 'logs') html = renderLogs(state);
     else if (ui.view === 'subjects') html = renderSubjects(state, analysis);
     else if (ui.view === 'analysis') html = renderAnalysis(state, analysis);
@@ -1371,18 +1367,6 @@
     }
 
     const action = target.getAttribute('data-action');
-
-    if (action && action.startsWith('practice-') && Practice) {
-      if (Practice.handleClick(action, target, e)) return;
-    }
-
-    if (action === 'start-topic-quiz' && Practice) {
-      ui.drawerTopic = null;
-      ui.view = 'practice';
-      Practice.startTopicQuiz(target.getAttribute('data-subject'), target.getAttribute('data-topic'));
-      window.scrollTo(0, 0);
-      return;
-    }
 
     if (action === 'navigate') {
       ui.view = target.getAttribute('data-view');
@@ -1653,7 +1637,6 @@
   // Input & Change handlers
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (Practice && Practice.handleChange(el)) return;
     const action = el.getAttribute('data-action');
     const filterKey = el.getAttribute('data-filter');
 
@@ -1741,7 +1724,6 @@
 
   document.addEventListener('input', (e) => {
     const el = e.target;
-    if (Practice && Practice.handleInput(el)) return;
     if (el.getAttribute('data-filter') === 'query') {
       ui.logFilters.query = el.value;
       // Preserve focus position during quick search
@@ -1765,8 +1747,6 @@
     if (!formType) return;
     e.preventDefault();
     const fd = new FormData(form);
-
-    if (Practice && Practice.handleSubmit(formType, form, fd)) return;
 
     if (formType === 'add-topic') {
       const sid = form.getAttribute('data-subject');
@@ -1799,19 +1779,6 @@
       toast('Ayarlar kaydedildi! ✅');
     }
   });
-
-  // Practice Studio Hooks
-  if (Practice && typeof Practice.configure === 'function') {
-    Practice.configure({
-      onRender: () => render(),
-      onToast: (m) => toast(m),
-      onNavigate: (viewId) => {
-        ui.view = viewId;
-        window.scrollTo(0, 0);
-        render();
-      }
-    });
-  }
 
   // Store & Timer Subscriptions
   Store.subscribe(() => render());
