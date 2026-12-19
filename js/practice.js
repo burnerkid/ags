@@ -22,6 +22,7 @@
     // PDF + Optical Form state
     pdf: {
       url: null,
+      fileObj: null,
       fileName: '',
       onlyOptical: false,
       publisher: 'Pegem Akademi',
@@ -36,7 +37,15 @@
       note: '',
       elapsedSec: 0,
       running: false,
-      saved: false
+      saved: false,
+      // Auto ✓ / ✗ PDF Scanner state
+      scanMode: 'auto', // 'auto' | 'color' | 'mono'
+      scanSensitivity: 'medium', // 'low' | 'medium' | 'high'
+      scanning: false,
+      scanProgress: '',
+      scanResult: null,
+      manualAdj: { correct: 0, wrong: 0 },
+      scanSaved: false
     },
     optInterval: null,
     // Import & Custom library
@@ -645,6 +654,112 @@
       '</div>'
     ) : '';
 
+    const div = Number(state.settings.wrongPenaltyDivisor) || 0;
+    const scanner = window.AGS.PdfScanner;
+    const scanSum = p.scanResult && scanner
+      ? scanner.summarize(p.scanResult, p.count, div, p.manualAdj)
+      : null;
+
+    let scanResultHtml = '';
+    if (p.scanResult && scanSum) {
+      const thumbsHtml = (p.scanResult.pages || []).map((pg) => {
+        const pgMarks = (p.scanResult.marks || []).filter((m) => m.page === pg.pageNum);
+        const overlays = pgMarks.map((m) => {
+          const sym = m.type === 'correct' ? '✓' : (m.type === 'wrong' ? '✗' : '–');
+          return (
+            '<button type="button" class="scan-box ' + m.type + '"' +
+            ' data-action="practice-scan-cycle-mark" data-mid="' + esc(m.id) + '"' +
+            ' style="left:' + (m.x * 100).toFixed(2) + '%;top:' + (m.y * 100).toFixed(2) + '%;width:' + (m.w * 100).toFixed(2) + '%;height:' + (m.h * 100).toFixed(2) + '%"' +
+            ' title="Değiştirmek için dokun: Doğru → Yanlış → Yok Say">' +
+            '<span class="scan-box-tag">' + sym + '</span></button>'
+          );
+        }).join('');
+        const cCount = pgMarks.filter((m) => m.type === 'correct').length;
+        const wCount = pgMarks.filter((m) => m.type === 'wrong').length;
+        return (
+          '<div class="scan-page-card">' +
+          '<div class="scan-page-head"><span>Sayfa ' + pg.pageNum + '</span>' +
+          '<span class="tabular" style="font-size:0.74rem"><strong class="text-success">' + cCount + '✓</strong> • <strong class="text-danger">' + wCount + '✗</strong></span></div>' +
+          '<div class="scan-thumb-wrap"><img src="' + esc(pg.thumbUrl) + '" alt="Sayfa ' + pg.pageNum + '">' + overlays + '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      const coachAdvice = scanSum.total > 0
+        ? (scanSum.acc < 60
+          ? 'Bu testte %' + Math.round(scanSum.acc) + ' başarı görünüyor. Doğrudan yeni teste geçmek yerine konu özetine dönüp yanlış yaptığın soruları incelemeni öneririm.'
+          : scanSum.acc < 78
+          ? 'Güzel gelişim (%' + Math.round(scanSum.acc) + '). Hata nedeni etiketlerini seçersen koçun bir sonraki haftalık programında tam bu eksiğe odaklanacak.'
+          : 'Harika sonuç (%' + Math.round(scanSum.acc) + ')! Bu konuyu net deposu yapmak için 10 gün sonra kısa bir tekrar testi yeterli.')
+        : '';
+
+      scanResultHtml = (
+        '<div class="scan-results-box">' +
+        (p.scanResult.offlineNotice ? '<div class="topic-tip-box" style="border:1px solid var(--warning)">⚠️ ' + esc(p.scanResult.offlineNotice) + '</div>' : '') +
+        (p.scanResult.pageCount > p.scanResult.scannedPages
+          ? '<div class="muted" style="font-size:0.78rem">ℹ️ Performans için ilk ' + p.scanResult.scannedPages + ' / ' + p.scanResult.pageCount + ' sayfa tarandı.</div>' : '') +
+        '<div class="live-preview-strip">' +
+        '<div class="lp-item"><div class="lp-label">DOĞRU (✓)</div><div class="lp-val tabular text-success">' + scanSum.correct + '</div>' +
+        '<div class="scan-nudge-row"><button type="button" class="step-btn" data-action="practice-scan-nudge" data-k="correct" data-d="-1">-1</button><button type="button" class="step-btn" data-action="practice-scan-nudge" data-k="correct" data-d="1">+1</button></div></div>' +
+        '<div class="lp-item"><div class="lp-label">YANLIŞ (✗)</div><div class="lp-val tabular text-danger">' + scanSum.wrong + '</div>' +
+        '<div class="scan-nudge-row"><button type="button" class="step-btn" data-action="practice-scan-nudge" data-k="wrong" data-d="-1">-1</button><button type="button" class="step-btn" data-action="practice-scan-nudge" data-k="wrong" data-d="1">+1</button></div></div>' +
+        '<div class="lp-item"><div class="lp-label">BOŞ</div><div class="lp-val tabular">' + scanSum.blank + '</div><div class="muted" style="font-size:0.7rem">Toplam: ' + scanSum.total + '</div></div>' +
+        '<div class="lp-item"><div class="lp-label">NET</div><div class="lp-val tabular">' + fmtNum(scanSum.net, 2) + '</div><div class="muted" style="font-size:0.7rem">%' + Math.round(scanSum.acc) + '</div></div>' +
+        '</div>' +
+        (thumbsHtml
+          ? '<div><div class="form-label" style="margin-bottom:6px">Sayfa Önizlemesi — Yanlış algılanan bir kutucuğa dokunarak değiştir (✓ Doğru → ✗ Yanlış → Yok Say)</div>' +
+            '<div class="scan-thumbs-grid">' + thumbsHtml + '</div></div>'
+          : '<div class="empty-inline">Metin tabanlı taramada ' + scanSum.rawC + '✓ ve ' + scanSum.rawW + '✗ bulundu. Gerekirse yukarıdaki -1/+1 butonlarıyla düzelt.</div>') +
+        '<div class="form-field"><label class="form-label">Hata Nedenleri (analiz & program için opsiyonel)</label>' +
+        '<div class="chip-group">' + Curriculum.ERROR_TAGS.map((t) =>
+          '<button type="button" class="chip-btn' + (p.errorTags.includes(t.id) ? ' active-danger' : '') + '" data-action="practice-opt-tag" data-tag="' + t.id + '">' + esc(t.short) + '</button>'
+        ).join('') + '</div></div>' +
+        '<input type="text" placeholder="Not (ör. Pegem Test 3, Apple Pencil taraması)" data-practice-opt="note" value="' + esc(p.note) + '">' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn btn-primary" style="flex:1" data-action="practice-scan-save"' + (p.scanSaved ? ' disabled' : '') + '>' +
+        (p.scanSaved ? '✅ Analize & Soru Günlüğüne Kaydedildi' : '📊 Tarama Sonucunu Analize & Günlüğe Kaydet') + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm text-danger" data-action="practice-scan-clear">Temizle</button>' +
+        '</div>' +
+        (p.scanSaved
+          ? '<div class="q-explanation ok"><strong>🧠 Koç Önerisi:</strong> ' + esc(coachAdvice) +
+            '<div class="chip-group" style="margin-top:8px">' +
+            '<button type="button" class="btn btn-secondary btn-xs" data-action="practice-go-analysis">🧠 Detaylı Analize Git</button>' +
+            '<button type="button" class="btn btn-secondary btn-xs" data-action="practice-regen-plan">📅 Programı Yenile</button>' +
+            '</div></div>'
+          : '') +
+        '</div>'
+      );
+    }
+
+    const scanPanel = (
+      '<div class="card scan-card">' +
+      '<div class="card-header" style="margin-bottom:10px">' +
+      '<div><h3 class="card-title">🤖 Otomatik PDF ✓ (Tik) / ✗ (Çarpı) Tarayıcı</h3>' +
+      '<div class="card-sub">Apple Pencil, GoodNotes, Notability veya PDF Markup ile işaretlenmiş PDF\'teki doğru, yanlış ve boşları otomatik tespit eder</div></div>' +
+      (p.scanning ? '<span class="pill pill-accent" id="pdfScanProgressText">' + esc(p.scanProgress || 'Taranıyor...') + '</span>' : '') +
+      '</div>' +
+      '<div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end">' +
+      '<div class="form-field"><label class="form-label">Tarama Modu</label>' +
+      '<select data-practice-opt="scanMode">' +
+      '<option value="auto"' + (p.scanMode === 'auto' ? ' selected' : '') + '>Otomatik (Renkli Kalem + İşaretler)</option>' +
+      '<option value="color"' + (p.scanMode === 'color' ? ' selected' : '') + '>Sadece Yeşil ✓ / Kırmızı ✗</option>' +
+      '<option value="mono"' + (p.scanMode === 'mono' ? ' selected' : '') + '>Siyah / Tek Renk Kalem (Kenarlar)</option>' +
+      '</select></div>' +
+      '<div class="form-field"><label class="form-label">Hassasiyet</label>' +
+      '<select data-practice-opt="scanSensitivity">' +
+      '<option value="low"' + (p.scanSensitivity === 'low' ? ' selected' : '') + '>Düşük (Daha Az Gürültü)</option>' +
+      '<option value="medium"' + (p.scanSensitivity === 'medium' ? ' selected' : '') + '>Orta (Önerilen)</option>' +
+      '<option value="high"' + (p.scanSensitivity === 'high' ? ' selected' : '') + '>Yüksek (Silik Kalem)</option>' +
+      '</select></div>' +
+      '<div class="form-field"><button type="button" class="btn btn-primary btn-block" data-action="practice-scan-run"' + (p.scanning || !p.fileObj ? ' disabled' : '') + '>' +
+      (p.scanning ? '⏳ Taranıyor...' : (p.fileObj ? '🔍 ✓ / ✗ İşaretlerini Otomatik Tara' : 'Önce PDF Seç')) +
+      '</button></div>' +
+      '</div>' +
+      (!p.fileObj ? '<div class="muted" style="font-size:0.78rem;margin-top:8px">💡 Aşağıdan PDF dosyanı seçtikten sonra bu buton aktif olur. Ayrıca el işaretlerinle beraber toplam soru sayısını üstteki "Soru Sayısı" alanından belirleyebilirsin (Boş sayısı otomatik hesaplanır).</div>' : '') +
+      scanResultHtml +
+      '</div>'
+    );
+
     return (
       '<div class="card">' +
       '<div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">' +
@@ -652,8 +767,8 @@
       (p.publisher === 'Diğer / Kendi Notlarım' ? '<div class="form-field"><label class="form-label">Özel Kaynak Adı</label><input type="text" data-practice-opt="customSource" placeholder="Ör. X Yayınları Deneme 3" value="' + esc(p.customSource) + '"></div>' : '') +
       '<div class="form-field"><label class="form-label">Ders</label><select data-practice-opt="subjectId">' + subOpts + '</select></div>' +
       '<div class="form-field"><label class="form-label">Konu</label><select data-practice-opt="topicId">' + topOpts + '</select></div>' +
-      '<div class="form-field"><label class="form-label">Soru Sayısı</label><select data-practice-opt="count">' +
-      [10, 15, 20, 30, 40, 50, 80].map((n) => '<option value="' + n + '"' + (Number(p.count) === n ? ' selected' : '') + '>' + n + ' Soru</option>').join('') +
+      '<div class="form-field"><label class="form-label">Toplam Soru Sayısı</label><select data-practice-opt="count">' +
+      [10, 15, 20, 25, 30, 40, 50, 60, 80, 100].map((n) => '<option value="' + n + '"' + (Number(p.count) === n ? ' selected' : '') + '>' + n + ' Soru</option>').join('') +
       '</select></div>' +
       '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap">' +
@@ -664,6 +779,7 @@
       '</div>' +
       '<button type="button" class="btn btn-secondary btn-xs" data-action="practice-opt-toggle-only">' + (p.onlyOptical ? '📄 PDF Panelini Göster' : '📖 Sadece Optik Mod') + '</button>' +
       '</div></div>' +
+      scanPanel +
       '<div class="' + (p.onlyOptical ? '' : 'pdf-opt-split') + '">' +
       leftPane +
       '<div class="card opt-pane">' +
@@ -894,7 +1010,113 @@
         try { URL.revokeObjectURL(stateUI.pdf.url); } catch (e) {}
       }
       stateUI.pdf.url = null;
+      stateUI.pdf.fileObj = null;
       stateUI.pdf.fileName = '';
+      stateUI.pdf.scanResult = null;
+      stateUI.pdf.manualAdj = { correct: 0, wrong: 0 };
+      stateUI.pdf.scanSaved = false;
+      rerender();
+      return true;
+    }
+    if (action === 'practice-scan-run') {
+      const p = stateUI.pdf;
+      if (!p.fileObj || p.scanning) return true;
+      const scanner = window.AGS.PdfScanner;
+      if (!scanner) {
+        toast('PDF tarayıcı modülü yüklenemedi.');
+        return true;
+      }
+      p.scanning = true;
+      p.scanProgress = 'Tarayıcı hazırlanıyor...';
+      p.scanResult = null;
+      p.manualAdj = { correct: 0, wrong: 0 };
+      p.scanSaved = false;
+      rerender();
+
+      scanner.scanPdfFile(
+        p.fileObj,
+        { mode: p.scanMode, sensitivity: p.scanSensitivity, maxPages: 30 },
+        (prog) => {
+          p.scanProgress = 'Sayfa ' + prog.page + ' / ' + prog.total + ' taranıyor...';
+          const el = document.getElementById('pdfScanProgressText');
+          if (el) el.textContent = p.scanProgress;
+        }
+      ).then((res) => {
+        p.scanning = false;
+        p.scanProgress = '';
+        p.scanResult = res;
+        if (res.estimatedQuestionCount >= 5 && res.estimatedQuestionCount <= 100) {
+          p.count = res.estimatedQuestionCount;
+        }
+        const div = Number(Store.getState().settings.wrongPenaltyDivisor) || 0;
+        const s = scanner.summarize(res, p.count, div, p.manualAdj);
+        toast('Tarama bitti: ' + s.correct + '✓ Doğru • ' + s.wrong + '✗ Yanlış • ' + s.blank + ' Boş');
+        rerender();
+      }).catch((err) => {
+        p.scanning = false;
+        p.scanProgress = '';
+        console.error('PDF scan error:', err);
+        toast('PDF taranırken hata oluştu. Lütfen şifresiz bir PDF dene.');
+        rerender();
+      });
+      return true;
+    }
+    if (action === 'practice-scan-cycle-mark') {
+      const mid = target.getAttribute('data-mid');
+      const res = stateUI.pdf.scanResult;
+      if (!res || !Array.isArray(res.marks)) return true;
+      const m = res.marks.find((x) => x.id === mid);
+      if (m) {
+        m.type = m.type === 'correct' ? 'wrong' : (m.type === 'wrong' ? 'ignored' : 'correct');
+        stateUI.pdf.scanSaved = false;
+        rerender();
+      }
+      return true;
+    }
+    if (action === 'practice-scan-nudge') {
+      const k = target.getAttribute('data-k');
+      const d = Number(target.getAttribute('data-d')) || 0;
+      if (k === 'correct' || k === 'wrong') {
+        stateUI.pdf.manualAdj[k] = (Number(stateUI.pdf.manualAdj[k]) || 0) + d;
+        stateUI.pdf.scanSaved = false;
+        rerender();
+      }
+      return true;
+    }
+    if (action === 'practice-scan-clear') {
+      stateUI.pdf.scanResult = null;
+      stateUI.pdf.manualAdj = { correct: 0, wrong: 0 };
+      stateUI.pdf.scanSaved = false;
+      rerender();
+      return true;
+    }
+    if (action === 'practice-scan-save') {
+      const p = stateUI.pdf;
+      const scanner = window.AGS.PdfScanner;
+      if (!p.scanResult || !scanner || p.scanSaved) return true;
+      const div = Number(Store.getState().settings.wrongPenaltyDivisor) || 0;
+      const sum = scanner.summarize(p.scanResult, p.count, div, p.manualAdj);
+      if (sum.correct + sum.wrong + sum.blank <= 0) {
+        toast('Kaydedilecek soru bulunamadı.');
+        return true;
+      }
+      const src = p.publisher === 'Diğer / Kendi Notlarım' && p.customSource.trim()
+        ? p.customSource.trim()
+        : p.publisher;
+      Store.addQuestionLog({
+        date: Store.todayISO(),
+        subjectId: p.subjectId,
+        topicId: p.topicId,
+        correct: sum.correct,
+        wrong: sum.wrong,
+        blank: sum.blank,
+        durationMin: p.elapsedSec > 0 ? Math.max(1, Math.round(p.elapsedSec / 60)) : 0,
+        source: src,
+        errorTags: p.errorTags.slice(),
+        note: p.note || ('PDF ✓/✗ otomatik tarama (' + (p.fileName || 'dosya') + ')')
+      });
+      p.scanSaved = true;
+      toast('PDF tarama sonucu analiz & günlüğe kaydedildi! 🎉');
       rerender();
       return true;
     }
@@ -1078,9 +1300,13 @@
         try { URL.revokeObjectURL(stateUI.pdf.url); } catch (e) {}
       }
       stateUI.pdf.url = URL.createObjectURL(file);
+      stateUI.pdf.fileObj = file;
       stateUI.pdf.fileName = file.name;
       stateUI.pdf.onlyOptical = false;
-      toast('PDF yüklendi: ' + file.name);
+      stateUI.pdf.scanResult = null;
+      stateUI.pdf.manualAdj = { correct: 0, wrong: 0 };
+      stateUI.pdf.scanSaved = false;
+      toast('PDF yüklendi — istersen "✓ / ✗ İşaretlerini Otomatik Tara"ya bas!');
       rerender();
       return true;
     }
@@ -1184,3 +1410,4 @@
     handleSubmit
   };
 })();
+

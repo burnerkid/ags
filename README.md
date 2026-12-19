@@ -9,6 +9,7 @@
 - **Soru Çözme Stüdyosu (3'ü 1 Arada):**
   - **Özgün MEB-AGS Soru Bankası:** 6 AGS dersinin tamamını kapsayan 72 adet telifsiz, 5 şıklı ve çözümlü soru (eksik konulara göre otomatik test, karma mini deneme, yanlışları tekrar çözme, şık eleme ve turlama bayrağı).
   - **iPad PDF + Akıllı Optik Form:** Kendi yasal PDF'lerini (Pegem, Benim Hocam, İndeks Akademi vb.) veya basılı kitaplarını sağdaki A–E optik formda işaretleyip cevap anahtarıyla otomatik D/Y/B okuma ve analize kaydetme.
+  - **Otomatik PDF `✓` (Tik) / `✗` (Çarpı) Tarayıcı:** Apple Pencil, GoodNotes, Notability veya PDF Markup ile işaretlediğin PDF'teki doğru/yanlış/boş sayılarını otomatik algılar, sayfa önizlemesinde etkileşimli kutucuklarla doğrulatır ve tek dokunuşla analize/programa işler.
   - **Kendi Soru Setini Ekle / İçe Aktar:** Tekli form, toplu metin yapıştırma veya JSON içe aktarmayla kişisel soru kütüphaneni oluşturma.
 - **Detaylı Soru Takibi:** Ders ve konu bazlı D/Y/B sayaçları, anlık Net ve Başarı % hesabı, süre, kaynak ve 5'li **Hata Nedeni** etiketi (*Bilgi, Dikkat, Süre, Yorum, Ezber*). Soru eklerken bile anında **"+ Yeni konu yaz..."** seçeneğiyle konu oluşturabilirsin.
 - **Akıllı Eksik & Gedik Analizi:**

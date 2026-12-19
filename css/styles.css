@@ -1506,6 +1506,100 @@ table.data-table {
 .opt-bubble.key-wrong { background: var(--danger); color: #FFFFFF; border-color: var(--danger); }
 .opt-res { width: 32px; text-align: right; }
 
+/* PDF Auto-Scanner (✓ / ✗) */
+.scan-card {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--card) 92px);
+}
+.scan-results-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.scan-nudge-row {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  margin-top: 4px;
+}
+.scan-nudge-row .step-btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+}
+.scan-thumbs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 10px;
+}
+.scan-page-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.scan-page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.scan-thumb-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+}
+.scan-thumb-wrap img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.scan-box {
+  position: absolute;
+  border: 2px solid var(--success);
+  background: rgba(16, 185, 129, 0.22);
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+  min-width: 16px;
+  min-height: 16px;
+}
+.scan-box.wrong {
+  border-color: var(--danger);
+  background: rgba(239, 68, 68, 0.24);
+}
+.scan-box.ignored {
+  border-color: #94A3B8;
+  border-style: dashed;
+  background: rgba(148, 163, 184, 0.16);
+  opacity: 0.55;
+}
+.scan-box-tag {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 999px;
+  color: #FFFFFF;
+  background: var(--success);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+}
+.scan-box.wrong .scan-box-tag { background: var(--danger); }
+.scan-box.ignored .scan-box-tag { background: #64748B; }
+
 @media (max-width: 1024px) {
   .pdf-opt-split { grid-template-columns: 1fr; }
   .pdf-frame { height: 50dvh; min-height: 320px; }

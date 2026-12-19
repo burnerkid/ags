@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ags-akademi-v2';
+const CACHE_NAME = 'ags-akademi-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './js/charts.js',
   './js/timer.js',
   './js/questionBank.js',
+  './js/pdfScanner.js',
   './js/practice.js',
   './js/app.js',
   './icons/icon.svg',
@@ -39,18 +40,19 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  const isPdfJsCdn = url.origin === 'https://cdnjs.cloudflare.com' || url.origin === 'https://cdn.jsdelivr.net';
+  if (url.origin !== self.location.origin && !isPdfJsCdn) return;
 
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.status === 200) {
+        if (res && (res.status === 200 || res.type === 'opaque')) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+      .catch(() => caches.match(req).then((cached) => cached || (url.origin === self.location.origin ? caches.match('./index.html') : undefined)))
   );
 });
 
